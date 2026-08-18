@@ -1,10 +1,13 @@
 {
   "version": 2,
-  "dgSpecHash": "KbafYJSuEbQ=",
+  "dgSpecHash": "od0T5PzVf4o=",
   "success": true,
   "projectFilePath": "/home/hashimq/git/code_snippet/code_snippet.csproj",
   "expectedPackageFiles": [
     "/home/hashimq/.nuget/packages/microsoft.aspnetcore.openapi/10.0.10/microsoft.aspnetcore.openapi.10.0.10.nupkg.sha512",
+    "/home/hashimq/.nuget/packages/microsoft.entityframeworkcore/10.0.11/microsoft.entityframeworkcore.10.0.11.nupkg.sha512",
+    "/home/hashimq/.nuget/packages/microsoft.entityframeworkcore.abstractions/10.0.11/microsoft.entityframeworkcore.abstractions.10.0.11.nupkg.sha512",
+    "/home/hashimq/.nuget/packages/microsoft.entityframeworkcore.analyzers/10.0.11/microsoft.entityframeworkcore.analyzers.10.0.11.nupkg.sha512",
     "/home/hashimq/.nuget/packages/microsoft.openapi/2.0.0/microsoft.openapi.2.0.0.nupkg.sha512"
   ],
   "logs": [
