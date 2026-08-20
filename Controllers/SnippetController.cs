@@ -1,45 +1,62 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 [ApiController]
 [Route("api/[controller]")]
 public class SnippetController : ControllerBase
 {
     private readonly SnippetDbContext _context;
+    private readonly ILogger<SnippetController> _logger;
 
-    public SnippetController(SnippetDbContext context)
+    // FIX: Inject ILogger via constructor
+    public SnippetController(SnippetDbContext context, ILogger<SnippetController> logger)
     {
         _context = context;
+        _logger = logger; 
     }
 
-    // GET: api/snippet
     [HttpGet]
-    public async Task<IActionResult> GetAllSnippets()
+    public async Task<IActionResult> GetAllSnippets([FromQuery] string? language = null , int page = 1, int pageSize = 10)
     {
-        try{
-       var snippets = await _context.Snippets.ToListAsync();
-        } catch(Exception ex){
-            return StatusCode(500, $"Internal server error: {ex.Message}");
+        try
+        {
+            // FIX: Use lowercase '_logger'
+            _logger.LogInformation("Fetching all snippets from the database.");
+            var snippets = await _context.Snippets.ToListAsync();
+            snippets = language != null ? snippets.FindAll(s => s.Language.Equals(language, StringComparison.OrdinalIgnoreCase)) : snippets;
+            // FIX: Implement pagination
+            var paginatedSnippets = snippets.Skip((page - 1) * pageSize).Take(pageSize);
+            return Ok(paginatedSnippets);
         }
-        return Ok(snippets);
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An error occurred while fetching all snippets.");
+            return StatusCode(500, "Internal server error");
+        }
     }
 
-    // GET: api/snippet/{id}
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(Guid id)
     {
-        try{
-            var result = await _context.Snippets.FindAsync(id);
-        } catch(Exception ex){
-            return StatusCode(500, $"Internal server error: {ex.Message}");
-        }
-
-        if (result == null)
+        try
         {
-            return NotFound($"Snippet with ID {id} not found.");
+            _logger.LogInformation("Fetching snippet with ID {Id} from the database.", id);
+            var result = await _context.Snippets.FindAsync(id);
+            if (result == null)
+            {
+                return NotFound($"Snippet with ID {id} not found.");
+            }
+            return Ok(result);
         }
-
-        return Ok(result);
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An error occurred while fetching snippet with ID {Id}.", id);
+            return StatusCode(500, "Internal server error");
+        }
     }
 
     [HttpPost]
@@ -54,64 +71,65 @@ public class SnippetController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
 
-try{        
-        _context.Snippets.Add(newSnippet);
-        await _context.SaveChangesAsync();
-} catch(Exception ex){  
-        return StatusCode(500, $"Internal server error: {ex.Message}");
+        try
+        {
+            _logger.LogInformation("Creating a new snippet with ID {Id}.", newSnippet.Id);
+            _context.Snippets.Add(newSnippet);
+            await _context.SaveChangesAsync();
+            return CreatedAtAction(nameof(GetById), new { id = newSnippet.Id }, newSnippet);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An error occurred while creating a new snippet.");
+            return StatusCode(500, "Internal server error");
+        }
     }
-  return CreatedAtAction(
-            nameof(GetById),
-            new { id = newSnippet.Id },
-            newSnippet
-        );
-    } 
 
-    // PUT api/snippet/{id}
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateSnippetRequest updateSnippetRequest)
     {
-        try {
-        var existingSnippet = await _context.Snippets.FindAsync(id);
-        } catch(Exception ex){
-            return StatusCode(500, $"Internal server error: {ex.Message}");
-        }
-        if (existingSnippet == null)
+        try
         {
-            return NotFound($"Snippet with ID {id} not found.");
+            _logger.LogInformation("Updating snippet with ID {Id}.", id);
+            var existingSnippet = await _context.Snippets.FindAsync(id);
+            if (existingSnippet == null)
+            {
+                return NotFound($"Snippet with ID {id} not found.");
+            }
+
+            existingSnippet.Title = updateSnippetRequest.Title ?? existingSnippet.Title;
+            existingSnippet.Code = updateSnippetRequest.Code ?? existingSnippet.Code;
+            existingSnippet.Language = updateSnippetRequest.Language ?? existingSnippet.Language;
+
+            await _context.SaveChangesAsync();
+            return Ok(existingSnippet);
         }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An error occurred while updating snippet with ID {Id}.", id);
+            return StatusCode(500, "Internal server error");
+        }
+    }
 
-        existingSnippet.Title = updateSnippetRequest.Title ?? existingSnippet.Title;
-        existingSnippet.Code = updateSnippetRequest.Code ?? existingSnippet.Code;
-        existingSnippet.Language = updateSnippetRequest.Language ?? existingSnippet.Language;
-
-        await _context.SaveChangesAsync();
-
-        return Ok(existingSnippet);
-   }
-
-   // DELETE api/snippet/{id}
-   [HttpDelete("{id}")]
+    [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(Guid id)
     {
-        try{
-            var existingSnippet = await _context.Snippets.FindAsync(id);
-        } catch(Exception ex){
-            return StatusCode(500, $"Internal server error: {ex.Message}");
-        }
-
-        if (existingSnippet == null)
+        try
         {
-            return NotFound($"Snippet with ID {id} not found.");
+            _logger.LogInformation("Deleting snippet with ID {Id}.", id);
+            var existingSnippet = await _context.Snippets.FindAsync(id);
+            if (existingSnippet == null)
+            {
+                return NotFound($"Snippet with ID {id} not found.");
+            }
+            _context.Snippets.Remove(existingSnippet);
+            await _context.SaveChangesAsync();
+            return NoContent();
         }
-
-
-try{
-       _context.Snippets.Remove(existingSnippet);
-        await _context.SaveChangesAsync();
-} catch(Exception ex){
-            return StatusCode(500, $"Internal server error: {ex.Message}");
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An error occurred while deleting snippet with ID {Id}.", id);
+            return StatusCode(500, "Internal server error");
         }
-        return NoContent();
     }
-}
+}   
